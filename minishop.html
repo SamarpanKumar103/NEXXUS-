@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MiniShop — Online Shopping Demo</title>
+  <meta name="description" content="A single-file demo online shop built with HTML / CSS / JavaScript. Features: product grid, search, filters, cart (localStorage), checkout mock."/>
+  <style>
+    /* ======= Reset & base ======= */
+    :root{
+      --accent:#0f766e; --accent-2:#0ea5a3; --bg:#f7f7fb; --card:#ffffff; --muted:#6b7280; --glass: rgba(255,255,255,0.6);
+      --max-width:1200px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{font-family:Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:linear-gradient(180deg,var(--bg),#eef2f7); color:#0f172a}
+    a{color:inherit; text-decoration:none}
+
+    /* ======= Layout ======= */
+    .wrap{max-width:var(--max-width); margin:28px auto; padding:20px}
+    header{display:flex;align-items:center;gap:20px;padding:14px 18px;border-radius:14px;background:linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.6));box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    .brand h1{font-size:18px;margin:0}
+    .search{flex:1;display:flex;align-items:center;gap:8px;padding:8px;background:var(--card);border-radius:10px}
+    .search input{border:0;outline:none;padding:8px 10px;font-size:14px;background:transparent;width:100%}
+    .right{display:flex;align-items:center;gap:12px}
+    .btn{padding:8px 12px;border-radius:8px;border:0;background:var(--accent);color:white;font-weight:600;cursor:pointer}
+    .icon-btn{background:transparent;border:0;padding:6px;border-radius:8px;cursor:pointer}
+
+    /* ======= Main ======= */
+    .main{display:grid;grid-template-columns:260px 1fr 360px;gap:20px;margin-top:20px}
+    @media (max-width:1000px){.main{grid-template-columns:1fr;}.sidebar{order:2}.cart-panel{order:3}}
+
+    /* Sidebar filters */
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 8px 20px rgba(15,23,42,0.04)}
+    .filters h3{margin:0 0 10px 0}
+    .categories{display:flex;flex-direction:column;gap:8px}
+    .category{padding:8px;border-radius:8px;cursor:pointer}
+    .category.active{background:linear-gradient(90deg, rgba(14,165,163,0.14), rgba(15,118,110,0.06)); border:1px solid rgba(14,165,163,0.12)}
+
+    /* Product grid */
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:600px){.grid{grid-template-columns:1fr}}
+    .product{background:linear-gradient(180deg, rgba(255,255,255,0.9), var(--card));padding:12px;border-radius:12px;display:flex;flex-direction:column;gap:8px}
+    .thumb{height:160px;border-radius:10px;background:#f3f4f6;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .title{font-weight:600}
+    .price{font-weight:700;color:var(--accent)}
+    .cta-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+    /* cart panel */
+    .cart-panel{position:sticky;top:20px;height:max-content}
+    .cart-item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px}
+    .qty{display:flex;align-items:center;gap:6px}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* product modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;z-index:60}
+    .modal{width:880px;max-width:94%;background:var(--card);border-radius:12px;padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .modal .thumb{height:320px}
+
+    /* footer */
+    footer{margin-top:24px;text-align:center;color:var(--muted);font-size:13px}
+
+    /* tiny helpers */
+    .muted{color:var(--muted)}
+    .badge{display:inline-block;padding:6px 8px;border-radius:999px;background:rgba(15,118,110,0.12);color:var(--accent);font-weight:700}
+    input[type=range]{width:100%}
+    .empty{padding:28px;text-align:center;color:var(--muted)}
+    .chip{padding:6px 10px;border-radius:999px;border:1px solid #e6edf0}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">MS</div>
+        <div>
+          <h1>MiniShop</h1>
+          <div class="small muted">A clean demo shop — HTML | CSS | JS</div>
+        </div>
+      </div>
+
+      <div class="search">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 21l-4.35-4.35" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="11" cy="11" r="6" stroke="#9CA3AF" stroke-width="1.6"></circle></svg>
+        <input id="q" placeholder="Search products, e.g. 'headphones'" />
+        <select id="sort" title="Sort">
+          <option value="popular">Sort: Popular</option>
+          <option value="price-asc">Price: Low → High</option>
+          <option value="price-desc">Price: High → Low</option>
+        </select>
+      </div>
+
+      <div class="right">
+        <button class="icon-btn" id="favoritesBtn" title="Favorites">❤</button>
+        <button class="btn" id="viewCart">Cart (<span id="cartCount">0</span>)</button>
+      </div>
+    </header>
+
+    <div class="main">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="card filters">
+          <h3>Categories</h3>
+          <div class="categories" id="categories"></div>
+          <hr style="margin:12px 0;opacity:.08"/>
+          <h3>Price</h3>
+          <div class="small muted">Max: ₹<span id="priceVal">5000</span></div>
+          <input type="range" id="priceRange" min="0" max="10000" step="100" value="5000" />
+          <hr style="margin:12px 0;opacity:.08"/>
+          <h3>Quick Filters</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="chip" onclick="applyQuick('onsale')">On Sale</button>
+            <button class="chip" onclick="applyQuick('new')">New</button>
+            <button class="chip" onclick="applyQuick('popular')">Popular</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Products -->
+      <section>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <h2 style="margin:0">All Products</h2>
+          <div class="small muted"><span id="resultsCount"></span> results</div>
+        </div>
+
+        <div id="grid" class="grid"></div>
+
+        <div id="empty" class="empty" style="display:none">No products match your filters. Try clearing search or filters.</div>
+      </section>
+
+      <!-- Cart / Checkout -->
+      <aside class="cart-panel">
+        <div class="card">
+          <h3>Shopping Cart</h3>
+          <div id="cartList"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <div>
+              <div class="small muted">Subtotal</div>
+              <div style="font-weight:800;font-size:18px" id="subtotal">₹0</div>
+            </div>
+            <div>
+              <button class="btn" id="checkoutBtn">Checkout</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>About</h3>
+          <p class="small muted">This is a local demo. Cart persists in your browser. Use the checkout form to simulate an order (no payment). Customize products in the script.</p>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      Built with ❤️ — Save this file as <code>minishop.html</code> and open in a browser. Works offline.
+    </footer>
+  </div>
+
+  <!-- Modal (product details + checkout) -->
+  <div id="modalRoot" style="display:none"></div>
+
+  <script>
+    /***** Sample product data (replace or extend) *****/
+    const PRODUCTS = [
+      { id: 'p1', title: 'Wireless Headphones', price: 2499, category: 'Electronics', img: 'https://images.unsplash.com/photo-1518441902119-1c5f1fb3f1f3?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=7c8f5b1a', popular: true, new: false, onsale: true, desc: 'Comfortable wireless over-ear headphones with long battery life.' },
+      { id: 'p2', title: 'Classic Sneakers', price: 1999, category: 'Footwear', img: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=8f6d3f1b', popular: true, new: true, onsale: false, desc: 'Lightweight casual sneakers for everyday wear.' },
+      { id: 'p3', title: 'Smart Watch', price: 3499, category: 'Electronics', img: 'https://images.unsplash.com/photo-1519400194368-7a0b3b9cc1c0?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=5f6c4f5b', popular: false, new: true, onsale: false, desc: 'Track activity, notifications and more.' },
+      { id: 'p4', title: 'Espresso Mug (Set of 2)', price: 499, category: 'Home', img: 'https://images.unsplash.com/photo-1517685352821-92cf88aee5a5?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=3d2e8f22', popular: true, new: false, onsale: true, desc: 'Ceramic mugs with matte finish.' },
+      { id: 'p5', title: 'Backpack — Travel', price: 1599, category: 'Bags', img: 'https://images.unsplash.com/photo-1503220317375-aaad61436b1b?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=4f3b9a63', popular: false, new: false, onsale: false, desc: 'Durable backpack with padded laptop compartment.' },
+      { id: 'p6', title: 'LED Desk Lamp', price: 899, category: 'Home', img: 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=9e4b2d3f', popular: true, new: true, onsale: false, desc: 'Adjustable lamp with warm/cool light modes.' }
+    ];
+
+    /* ======= State & utilities ======= */
+    const state = {
+      products: PRODUCTS.slice(),
+      q: '',
+      category: null,
+      priceMax: 5000,
+      sort: 'popular',
+      cart: JSON.parse(localStorage.getItem('minishop_cart')||'{}'),
+    }
+
+    function saveCart(){ localStorage.setItem('minishop_cart', JSON.stringify(state.cart)); renderCart(); updateCartCount(); }
+    function formatPrice(n){ return '₹' + n.toLocaleString('en-IN'); }
+
+    /* ======= Render functions ======= */
+    function renderCategories(){
+      const cats = Array.from(new Set(PRODUCTS.map(p=>p.category)));
+      const el = document.getElementById('categories'); el.innerHTML='';
+      const all = document.createElement('div'); all.className='category ' + (state.category===null? 'active':''); all.textContent='All'; all.onclick=()=>{ state.category=null; renderCategories(); applyFilters(); };
+      el.appendChild(all);
+      cats.forEach(c=>{
+        const d = document.createElement('div'); d.className='category ' + (state.category===c? 'active':''); d.textContent=c; d.onclick=()=>{ state.category = state.category===c? null : c; renderCategories(); applyFilters(); };
+        el.appendChild(d);
+      });
+    }
+
+    function renderProducts(list){
+      const grid = document.getElementById('grid'); grid.innerHTML='';
+      if(list.length===0){ document.getElementById('empty').style.display='block'; document.getElementById('resultsCount').textContent='0'; return; }
+      document.getElementById('empty').style.display='none'; document.getElementById('resultsCount').textContent=list.length;
+      list.forEach(p=>{
+        const card = document.createElement('div'); card.className='product card';
+        card.innerHTML = `
+          <div class="thumb"><img src="${p.img}" alt="${p.title}" loading="lazy"/></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><div>
+            <div class="title">${p.title}</div>
+            <div class="small muted">${p.category}</div>
+          </div><div class="badge">${p.onsale? 'SALE':' '}</div></div>
+          <div class="small">${p.desc}</div>
+          <div class="cta-row">
+            <div>
+              <div class="price">${formatPrice(p.price)}</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn" onclick="addToCart('${p.id}')">Add</button>
+              <button class="icon-btn" onclick="openModal('${p.id}')">Details</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderCart(){
+      const list = document.getElementById('cartList'); list.innerHTML='';
+      const ids = Object.keys(state.cart);
+      if(ids.length===0){ list.innerHTML='<div class="empty">Your cart is empty</div>'; document.getElementById('subtotal').textContent = formatPrice(0); return; }
+      let subtotal = 0;
+      ids.forEach(id=>{
+        const qty = state.cart[id];
+        const p = PRODUCTS.find(x=>x.id===id);
+        const row = document.createElement('div'); row.className='cart-item';
+        row.innerHTML = `
+          <div style="width:56px;height:56px;border-radius:8px;overflow:hidden"><img src="${p.img}" style="width:100%;height:100%;object-fit:cover"/></div>
+          <div style="flex:1">
+            <div style="font-weight:700">${p.title}</div>
+            <div class="small muted">${formatPrice(p.price)} × ${qty} = ${formatPrice(p.price*qty)}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+            <div class="qty">
+              <button class="chip" onclick="changeQty('${id}', ${qty-1})">-</button>
+              <div class="chip">${qty}</div>
+              <button class="chip" onclick="changeQty('${id}', ${qty+1})">+</button>
+            </div>
+            <button class="small" onclick="removeFromCart('${id}')">Remove</button>
+          </div>
+        `;
+        list.appendChild(row);
+        subtotal += p.price * qty;
+      });
+      document.getElementById('subtotal').textContent = formatPrice(subtotal);
+    }
+
+    /* ======= Interaction ======= */
+    function applyFilters(){
+      let out = PRODUCTS.slice();
+      // search
+      const q = state.q.trim().toLowerCase();
+      if(q) out = out.filter(p => (p.title + ' ' + p.desc + ' ' + p.category).toLowerCase().includes(q));
+      // category
+      if(state.category) out = out.filter(p=>p.category===state.category);
+      // price
+      out = out.filter(p=>p.price <= state.priceMax);
+      // sort
+      if(state.sort === 'price-asc') out.sort((a,b)=>a.price-b.price);
+      else if(state.sort === 'price-desc') out.sort((a,b)=>b.price-a.price);
+      else if(state.sort === 'popular') out.sort((a,b)=> (b.popular?1:0) - (a.popular?1:0));
+      renderProducts(out);
+      document.getElementById('resultsCount').textContent = out.length;
+    }
+
+    function addToCart(id){ state.cart[id] = (state.cart[id]||0)+1; saveCart(); flashAdd(id); }
+    function changeQty(id, val){ if(val<=0){ delete state.cart[id]; } else state.cart[id]=val; saveCart(); }
+    function removeFromCart(id){ delete state.cart[id]; saveCart(); }
+    function updateCartCount(){ document.getElementById('cartCount').textContent = Object.values(state.cart).reduce((s,n)=>s+n,0); }
+
+    function flashAdd(id){ const el = document.querySelector(`[onclick="addToCart('${id}')"]`); if(!el) return; el.textContent='Added'; setTimeout(()=>el.textContent='Add',700); }
+
+    /* ======= Modal & Checkout logic ======= */
+    function openModal(id){ const p = PRODUCTS.find(x=>x.id===id); const root = document.getElementById('modalRoot'); root.style.display='block'; root.innerHTML = `
+      <div class="modal-backdrop" onclick="closeModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+          <div>
+            <div class="thumb"><img src="${p.img}" alt="${p.title}"/></div>
+          </div>
+          <div>
+            <h2 style="margin-top:0">${p.title}</h2>
+            <div class="small muted">${p.category} • <span style="font-weight:800">${formatPrice(p.price)}</span></div>
+            <p class="small" style="margin-top:12px">${p.desc}</p>
+            <div style="margin-top:14px;display:flex;gap:8px">
+              <button class="btn" onclick="addToCart('${p.id}')">Add to cart</button>
+              <button class="icon-btn" onclick="closeModal()">Close</button>
+            </div>
+
+            <hr style="margin:14px 0;opacity:.06"/>
+
+            <h3>Checkout (demo)</h3>
+            <form id="checkoutForm" onsubmit="submitOrder(event)">
+              <div style="display:flex;gap:8px;margin-bottom:8px"><input required placeholder="Full name" name="name" style="flex:1;padding:8px;border-radius:8px;border:1px solid #e6edf0" /><input required placeholder="Phone" name="phone" style="width:140px;padding:8px;border-radius:8px;border:1px solid #e6edf0" /></div>
+              <input required placeholder="Address line" name="address" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf0;margin-bottom:8px" />
+              <div style="display:flex;gap:8px"><input required placeholder="City" name="city" style="flex:1;padding:8px;border-radius:8px;border:1px solid #e6edf0" /><input placeholder="Pincode" name="pincode" style="width:120px;padding:8px;border-radius:8px;border:1px solid #e6edf0" /></div>
+              <div style="margin-top:10px;display:flex;gap:8px;align-items:center"><button class="btn" type="submit">Place Order</button><div class="small muted">No real payment processed — demo only</div></div>
+            </form>
+
+          </div>
+        </div>
+      </div>
+    `;
+    }
+    function closeModal(e){ const root = document.getElementById('modalRoot'); root.style.display='none'; root.innerHTML=''; }
+
+    function submitOrder(e){ e.preventDefault(); const fd = new FormData(e.target); const order = { name: fd.get('name'), phone: fd.get('phone'), address: fd.get('address'), city: fd.get('city'), items: state.cart, total: Object.keys(state.cart).reduce((s,id)=>{ const p=PRODUCTS.find(x=>x.id===id); return s + (p.price * state.cart[id]) },0)
+    };
+      // For demo: store the order in localStorage as history and clear cart
+      const history = JSON.parse(localStorage.getItem('minishop_orders')||'[]'); history.push({order, date: new Date().toISOString()}); localStorage.setItem('minishop_orders', JSON.stringify(history));
+      state.cart = {}; saveCart(); alert('Order placed! (demo) — check localStorage key minishop_orders for saved order)'); closeModal();
+    }
+
+    /* ======= Search, sort, range listeners ======= */
+    document.getElementById('q').addEventListener('input', (e)=>{ state.q = e.target.value; applyFilters(); });
+    document.getElementById('sort').addEventListener('change', (e)=>{ state.sort = e.target.value; applyFilters(); });
+    document.getElementById('priceRange').addEventListener('input', (e)=>{ state.priceMax = Number(e.target.value); document.getElementById('priceVal').textContent = state.priceMax; applyFilters(); });
+    document.getElementById('viewCart').addEventListener('click', ()=>{ window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}); });
+    document.getElementById('checkoutBtn').addEventListener('click', ()=>{ if(Object.keys(state.cart).length===0){ alert('Cart is empty. Add items first.'); return; } openCheckoutModal(); });
+
+    function openCheckoutModal(){ const root = document.getElementById('modalRoot'); root.style.display='block'; root.innerHTML = `
+      <div class="modal-backdrop" onclick="closeModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+          <div style="grid-column:span 2">
+            <h2 style="margin-top:0">Checkout - Order Summary</h2>
+            <div id="orderSummary"></div>
+            <hr style="margin:12px 0;opacity:.06"/>
+            <h3>Delivery details</h3>
+            <form id="checkoutForm2" onsubmit="submitOrder(event)">
+              <div style="display:flex;gap:8px;margin-bottom:8px"><input required placeholder="Full name" name="name" style="flex:1;padding:8px;border-radius:8px;border:1px solid #e6edf0" /><input required placeholder="Phone" name="phone" style="width:140px;padding:8px;border-radius:8px;border:1px solid #e6edf0" /></div>
+              <input required placeholder="Address line" name="address" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf0;margin-bottom:8px" />
+              <div style="display:flex;gap:8px"><input required placeholder="City" name="city" style="flex:1;padding:8px;border-radius:8px;border:1px solid #e6edf0" /><input placeholder="Pincode" name="pincode" style="width:120px;padding:8px;border-radius:8px;border:1px solid #e6edf0" /></div>
+              <div style="margin-top:10px;display:flex;gap:8px;align-items:center"><button class="btn" type="submit">Place Order</button><button class="icon-btn" onclick="closeModal()" type="button">Cancel</button></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    `;
+      renderOrderSummary();
+    }
+
+    function renderOrderSummary(){ const cont = document.getElementById('orderSummary'); cont.innerHTML=''; let total=0; Object.keys(state.cart).forEach(id=>{ const p = PRODUCTS.find(x=>x.id===id); const qty = state.cart[id]; total += p.price*qty; const row = document.createElement('div'); row.style.display='flex'; row.style.justifyContent='space-between'; row.style.padding='6px 0'; row.innerHTML = `<div>${p.title} × ${qty}</div><div>${formatPrice(p.price*qty)}</div>`; cont.appendChild(row); }); const trow = document.createElement('div'); trow.style.display='flex'; trow.style.justifyContent='space-between'; trow.style.borderTop='1px dashed #e6edf0'; trow.style.padding='8px 0'; trow.innerHTML = `<div style="font-weight:800">Total</div><div style="font-weight:800">${formatPrice(total)}</div>`; cont.appendChild(trow);
+    }
+
+    function applyQuick(tag){ if(tag==='onsale') state.q=''; state.category=null; if(tag==='onsale') state.priceMax=10000; state.q = (tag==='new')? '' : state.q; if(tag==='popular') state.sort='popular'; applyFilters(); renderCategories(); document.getElementById('priceRange').value = state.priceMax; document.getElementById('priceVal').textContent = state.priceMax; }
+
+    /* ======= Init ======= */
+    renderCategories(); applyFilters(); renderCart(); updateCartCount();
+
+    // Expose some functions for inline onclick handlers
+    window.addToCart = addToCart; window.openModal = openModal; window.closeModal = closeModal; window.changeQty = changeQty; window.removeFromCart = removeFromCart; window.applyQuick = applyQuick; window.openCheckoutModal = openCheckoutModal; window.submitOrder = submitOrder;
+
+  </script>
+</body>
+</html>
